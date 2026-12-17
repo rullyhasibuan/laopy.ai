@@ -2,6 +2,13 @@ use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+#[derive(Clone, Copy)]
+struct CompatibleProvider<'a> {
+    code: &'a str,
+    endpoint: &'a str,
+    token_parameter: &'a str,
+}
+
 use crate::{error::AppError, state::AppState};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -54,22 +61,22 @@ pub async fn chat(
 ) -> Result<ProviderResult, AppError> {
     match provider {
         "openai" => openai_compatible(
-            state, provider, model, messages, max_output_tokens,
+            state,
+            CompatibleProvider { code: "openai", endpoint: "https://api.openai.com/v1/chat/completions", token_parameter: "max_completion_tokens" },
+            model, messages, max_output_tokens,
             state.provider_keys.openai.as_deref().ok_or(AppError::Upstream)?,
-            "https://api.openai.com/v1/chat/completions",
-            true,
         ).await,
         "deepseek" => openai_compatible(
-            state, provider, model, messages, max_output_tokens,
+            state,
+            CompatibleProvider { code: "deepseek", endpoint: "https://api.deepseek.com/chat/completions", token_parameter: "max_tokens" },
+            model, messages, max_output_tokens,
             state.provider_keys.deepseek.as_deref().ok_or(AppError::Upstream)?,
-            "https://api.deepseek.com/chat/completions",
-            false,
         ).await,
         "xai" => openai_compatible(
-            state, provider, model, messages, max_output_tokens,
+            state,
+            CompatibleProvider { code: "xai", endpoint: "https://api.x.ai/v1/chat/completions", token_parameter: "max_tokens" },
+            model, messages, max_output_tokens,
             state.provider_keys.xai.as_deref().ok_or(AppError::Upstream)?,
-            "https://api.x.ai/v1/chat/completions",
-            false,
         ).await,
         "anthropic" => anthropic(state, model, messages, max_output_tokens).await,
         "google" => gemini(state, model, messages, max_output_tokens).await,
@@ -79,19 +86,13 @@ pub async fn chat(
 
 async fn openai_compatible(
     state: &AppState,
-    provider: &str,
+    provider: CompatibleProvider<'_>,
     model: &str,
     messages: &[ProviderMessage],
     max_output_tokens: i32,
     api_key: &str,
-    endpoint: &str,
-    openai_token_parameter: bool,
 ) -> Result<ProviderResult, AppError> {
-    let token_parameter = if openai_token_parameter {
-        "max_completion_tokens"
-    } else {
-        "max_tokens"
-    };
+    let token_parameter = provider.token_parameter;
     let mut body = json!({
         "model": model,
         "messages": messages,
@@ -99,13 +100,13 @@ async fn openai_compatible(
     });
     body[token_parameter] = json!(max_output_tokens);
 
-    let response = state.http.post(endpoint)
+    let response = state.http.post(provider.endpoint)
         .bearer_auth(api_key)
         .json(&body)
         .send()
         .await
         .map_err(|_| AppError::Upstream)?;
-    let value = parse_response(response, provider).await?;
+    let value = parse_response(response, provider.code).await?;
 
     let text = non_empty_text(value.pointer("/choices/0/message/content"))?;
     let input_tokens = required_i64(&value, &["usage", "prompt_tokens"])?;
