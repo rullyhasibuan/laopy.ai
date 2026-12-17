@@ -1,9 +1,9 @@
 mod auth;
 mod config;
-mod error;
+pub mod error;
 mod routes;
 mod state;
-mod wallet;
+pub mod wallet;
 
 use std::net::SocketAddr;
 use tracing_subscriber::EnvFilter;
