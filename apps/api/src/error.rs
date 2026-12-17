@@ -9,6 +9,10 @@ pub enum AppError {
     BadRequest(&'static str),
     #[error("authentication failed")]
     Unauthorized,
+    #[error("conflicting idempotent operation")]
+    Conflict,
+    #[error("insufficient wallet credits")]
+    InsufficientFunds,
     #[error("internal operation failed")]
     Internal,
 }
@@ -27,6 +31,8 @@ impl IntoResponse for AppError {
                 (StatusCode::BAD_REQUEST, "invalid_request")
             }
             Self::Unauthorized => (StatusCode::UNAUTHORIZED, "unauthorized"),
+            Self::Conflict => (StatusCode::CONFLICT, "idempotency_conflict"),
+            Self::InsufficientFunds => (StatusCode::PAYMENT_REQUIRED, "insufficient_credits"),
             Self::Internal => (StatusCode::INTERNAL_SERVER_ERROR, "internal_error"),
         };
         if status.is_server_error() {
