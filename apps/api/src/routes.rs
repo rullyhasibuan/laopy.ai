@@ -1,6 +1,6 @@
 use axum::{extract::State, routing::{get, post}, Json, Router};
 use serde::Serialize;
-use crate::{auth, error::AppError, state::AppState};
+use crate::{auth, error::AppError, state::AppState, wallet};
 
 pub fn router(state: AppState) -> Router {
     Router::new()
@@ -12,6 +12,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/auth/refresh", post(auth::refresh))
         .route("/api/v1/auth/logout", post(auth::logout))
         .route("/api/v1/auth/me", get(auth::me))
+        .route("/api/v1/wallet", get(wallet::summary))
+        .route("/api/v1/wallet/ledger", get(wallet::ledger))
         .with_state(state)
 }
 

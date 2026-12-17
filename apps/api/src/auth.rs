@@ -2,7 +2,7 @@ use argon2::{
     password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
     Argon2,
 };
-use axum::{extract::State, http::{header::AUTHORIZATION, StatusCode}, Json};
+use axum::{extract::State, http::{header::AUTHORIZATION, HeaderMap, StatusCode}, Json};
 use chrono::{Duration, Utc};
 use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
 use rand::{rngs::OsRng, RngCore};
@@ -264,10 +264,7 @@ pub async fn logout(
     Ok(Json(MessageResponse { message: "logged_out" }))
 }
 
-pub async fn me(
-    State(state): State<AppState>,
-    headers: axum::http::HeaderMap,
-) -> Result<Json<UserView>, AppError> {
+pub fn authenticated_user(state: &AppState, headers: &HeaderMap) -> Result<Uuid, AppError> {
     let value = headers.get(AUTHORIZATION).and_then(|v| v.to_str().ok())
         .and_then(|v| v.strip_prefix("Bearer ")).ok_or(AppError::Unauthorized)?;
     let mut validation = Validation::default();
@@ -277,7 +274,14 @@ pub async fn me(
         &DecodingKey::from_secret(state.jwt_secret.as_bytes()),
         &validation,
     ).map_err(|_| AppError::Unauthorized)?.claims;
-    let user_id = Uuid::parse_str(&claims.sub).map_err(|_| AppError::Unauthorized)?;
+    Uuid::parse_str(&claims.sub).map_err(|_| AppError::Unauthorized)
+}
+
+pub async fn me(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<UserView>, AppError> {
+    let user_id = authenticated_user(&state, &headers)?;
     let user = sqlx::query_as::<_, (Uuid, String)>(
         "SELECT id, email FROM users WHERE id = $1 AND status = 'active'"
     )

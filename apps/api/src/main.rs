@@ -3,6 +3,7 @@ mod config;
 mod error;
 mod routes;
 mod state;
+mod wallet;
 
 use std::net::SocketAddr;
 use tracing_subscriber::EnvFilter;
