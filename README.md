@@ -1,2 +1,5 @@
 # laopy.ai
-Laopy AI, Aggregator Token AI Platform System
+
+Unified AI access, wallet credits, memberships, and provider billing.
+
+Development target: `staging` branch.
