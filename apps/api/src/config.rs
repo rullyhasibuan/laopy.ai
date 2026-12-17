@@ -13,7 +13,7 @@ pub struct Config {
 impl Config {
     pub fn from_env() -> Result<Self, Box<dyn std::error::Error>> {
         let jwt_secret = env::var("JWT_SECRET")?;
-        if jwt_secret.as_bytes().len() < 32 {
+        if jwt_secret.len() < 32 {
             return Err("JWT_SECRET must contain at least 32 bytes".into());
         }
         Ok(Self {
