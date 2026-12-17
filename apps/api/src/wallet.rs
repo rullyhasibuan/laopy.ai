@@ -58,7 +58,7 @@ pub async fn ledger(
     headers: HeaderMap,
     Query(query): Query<LedgerQuery>,
 ) -> Result<Json<Vec<LedgerEntry>>, AppError> {
-    let user_id = authenticated_user(&state, &headers)?;
+    let user_id = authenticated_user(&state, &headers).await?;
     let limit = query.limit.unwrap_or(25).clamp(1, 100);
     let offset = query.offset.unwrap_or(0).max(0);
     let rows = sqlx::query_as::<_, (Uuid, String, i64, String, Uuid, Option<String>, DateTime<Utc>)>(
