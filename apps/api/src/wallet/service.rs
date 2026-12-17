@@ -39,18 +39,11 @@ fn validate_operation(amount: i64, key: &str, suffix: usize) -> Result<(), AppEr
     Ok(())
 }
 
-fn matches(
-    entry: &ExistingEntry,
-    wallet_id: Uuid,
-    amount: i64,
-    kind: &str,
-    reference_id: Uuid,
-) -> bool {
+fn matches(entry: &ExistingEntry, wallet_id: Uuid, amount: i64, kind: &str, reference_id: Uuid) -> bool {
     entry.0 == wallet_id && entry.1 == amount && entry.2 == kind && entry.3 == reference_id
 }
 
 /// Reserve spendable credits before sending a billable request to an AI provider.
-/// The wallet row lock serializes concurrent reservations for the same customer.
 pub async fn reserve(
     pool: &PgPool,
     user_id: Uuid,
@@ -91,19 +84,15 @@ pub async fn reserve(
          (wallet_id, user_id, entry_type, amount_credits, reference_type, reference_id, idempotency_key, description)
          VALUES ($1, $2, 'reserve', $3, 'ai_request', $4, $5, 'AI request credit reservation')"
     )
-    .bind(wallet_id)
-    .bind(user_id)
-    .bind(amount)
-    .bind(reference_id)
-    .bind(idempotency_key)
-    .execute(&mut *tx)
-    .await?;
+    .bind(wallet_id).bind(user_id).bind(amount).bind(reference_id).bind(idempotency_key)
+    .execute(&mut *tx).await?;
 
     tx.commit().await?;
     Ok(())
 }
 
 /// Capture actual usage and release unused reserved credits in one transaction.
+/// Multiple reservations for one AI request are supported for conservative overage handling.
 pub async fn settle(
     pool: &PgPool,
     user_id: Uuid,
@@ -124,17 +113,16 @@ pub async fn settle(
     let mut tx = pool.begin().await?;
     let wallet_id = lock_wallet(&mut tx, user_id).await?;
 
-    let reserve_row = sqlx::query_as::<_, (i64,)>(
-        "SELECT amount_credits FROM wallet_ledger
+    let reserve_total = sqlx::query_scalar::<_, i64>(
+        "SELECT COALESCE(SUM(amount_credits), 0) FROM wallet_ledger
          WHERE wallet_id = $1 AND reference_id = $2 AND entry_type = 'reserve'"
     )
     .bind(wallet_id)
     .bind(reference_id)
-    .fetch_optional(&mut *tx)
-    .await?
-    .ok_or(AppError::Conflict)?;
+    .fetch_one(&mut *tx)
+    .await?;
 
-    if reserve_row.0 != reserved {
+    if reserve_total != reserved {
         return Err(AppError::Conflict);
     }
 
@@ -165,11 +153,8 @@ pub async fn settle(
              updated_at = now()
          WHERE id = $1 AND reserved_credits >= $2"
     )
-    .bind(wallet_id)
-    .bind(reserved)
-    .bind(released)
-    .execute(&mut *tx)
-    .await?;
+    .bind(wallet_id).bind(reserved).bind(released)
+    .execute(&mut *tx).await?;
 
     if updated.rows_affected() != 1 {
         return Err(AppError::Conflict);
@@ -199,8 +184,7 @@ pub async fn settle(
     Ok(())
 }
 
-/// Credit a wallet after a verified, settled external payment.
-/// Call only from trusted payment settlement code, never from a public request handler.
+/// Credit a wallet only after trusted payment settlement has verified payment finality.
 pub async fn credit(
     pool: &PgPool,
     user_id: Uuid,

@@ -1,7 +1,9 @@
 mod auth;
-mod config;
-pub mod error;
 mod catalog;
+mod config;
+mod gateway;
+pub mod error;
+mod providers;
 mod routes;
 mod state;
 pub mod wallet;

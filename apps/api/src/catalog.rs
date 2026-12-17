@@ -15,6 +15,7 @@ pub struct ModelView {
     pub display_name: String,
     pub input_price_credits_per_million_tokens: i64,
     pub output_price_credits_per_million_tokens: i64,
+    pub max_output_tokens: i32,
 }
 
 #[derive(FromRow, Serialize)]
@@ -40,7 +41,7 @@ pub async fn models(
         "SELECT m.id, p.code AS provider_code, p.display_name AS provider_name,
                 m.model_code, m.display_name,
                 m.input_price_credits_per_million_tokens,
-                m.output_price_credits_per_million_tokens
+                m.output_price_credits_per_million_tokens, m.max_output_tokens
          FROM ai_models m
          JOIN ai_providers p ON p.id = m.provider_id
          WHERE m.enabled = true AND p.enabled = true
