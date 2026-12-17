@@ -8,6 +8,11 @@ pub struct Config {
     pub jwt_secret: String,
     pub access_token_ttl_seconds: i64,
     pub refresh_token_ttl_days: i64,
+    pub openai_api_key: Option<String>,
+    pub anthropic_api_key: Option<String>,
+    pub gemini_api_key: Option<String>,
+    pub deepseek_api_key: Option<String>,
+    pub xai_api_key: Option<String>,
 }
 
 impl Config {
@@ -30,6 +35,11 @@ impl Config {
             jwt_secret,
             access_token_ttl_seconds,
             refresh_token_ttl_days,
+            openai_api_key: env::var("OPENAI_API_KEY").ok().filter(|v| !v.trim().is_empty()),
+            anthropic_api_key: env::var("ANTHROPIC_API_KEY").ok().filter(|v| !v.trim().is_empty()),
+            gemini_api_key: env::var("GEMINI_API_KEY").ok().filter(|v| !v.trim().is_empty()),
+            deepseek_api_key: env::var("DEEPSEEK_API_KEY").ok().filter(|v| !v.trim().is_empty()),
+            xai_api_key: env::var("XAI_API_KEY").ok().filter(|v| !v.trim().is_empty()),
         })
     }
 }

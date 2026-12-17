@@ -13,6 +13,8 @@ pub enum AppError {
     Conflict,
     #[error("insufficient wallet credits")]
     InsufficientFunds,
+    #[error("upstream AI provider failed")]
+    Upstream,
     #[error("internal operation failed")]
     Internal,
 }
@@ -33,6 +35,7 @@ impl IntoResponse for AppError {
             Self::Unauthorized => (StatusCode::UNAUTHORIZED, "unauthorized"),
             Self::Conflict => (StatusCode::CONFLICT, "idempotency_conflict"),
             Self::InsufficientFunds => (StatusCode::PAYMENT_REQUIRED, "insufficient_credits"),
+            Self::Upstream => (StatusCode::BAD_GATEWAY, "provider_error"),
             Self::Internal => (StatusCode::INTERNAL_SERVER_ERROR, "internal_error"),
         };
         if status.is_server_error() {
