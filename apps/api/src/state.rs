@@ -4,6 +4,9 @@ use crate::config::Config;
 #[derive(Clone)]
 pub struct AppState {
     pub db: PgPool,
+    pub jwt_secret: String,
+    pub access_token_ttl_seconds: i64,
+    pub refresh_token_ttl_days: i64,
 }
 
 impl AppState {
@@ -12,6 +15,11 @@ impl AppState {
             .max_connections(20)
             .connect(&config.database_url)
             .await?;
-        Ok(Self { db })
+        Ok(Self {
+            db,
+            jwt_secret: config.jwt_secret.clone(),
+            access_token_ttl_seconds: config.access_token_ttl_seconds,
+            refresh_token_ttl_days: config.refresh_token_ttl_days,
+        })
     }
 }
