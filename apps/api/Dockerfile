@@ -2,6 +2,7 @@ FROM rust:1.89-slim AS builder
 WORKDIR /app
 COPY Cargo.toml ./
 COPY apps/api ./apps/api
+ENV CARGO_BUILD_JOBS=1
 RUN cargo build --release -p laopy-api
 
 FROM debian:bookworm-slim
