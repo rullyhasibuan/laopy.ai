@@ -10,11 +10,12 @@ pub struct AppState {
 }
 
 impl AppState {
-    pub async fn connect(config: &Config) -> Result<Self, sqlx::Error> {
+    pub async fn connect(config: &Config) -> Result<Self, Box<dyn std::error::Error>> {
         let db = PgPoolOptions::new()
             .max_connections(20)
             .connect(&config.database_url)
             .await?;
+        sqlx::migrate!("./migrations").run(&db).await?;
         Ok(Self {
             db,
             jwt_secret: config.jwt_secret.clone(),

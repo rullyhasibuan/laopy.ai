@@ -5,12 +5,10 @@ use serde::Serialize;
 pub enum AppError {
     #[error("database operation failed")]
     Database(#[from] sqlx::Error),
-    #[error("invalid request")]
+    #[error("invalid request: {0}")]
     BadRequest(&'static str),
     #[error("authentication failed")]
     Unauthorized,
-    #[error("resource already exists")]
-    Conflict,
     #[error("internal operation failed")]
     Internal,
 }
@@ -24,9 +22,11 @@ impl IntoResponse for AppError {
             Self::Database(sqlx::Error::Database(db)) if db.code().as_deref() == Some("23505") =>
                 (StatusCode::CONFLICT, "resource_already_exists"),
             Self::Database(_) => (StatusCode::INTERNAL_SERVER_ERROR, "database_error"),
-            Self::BadRequest(_) => (StatusCode::BAD_REQUEST, "invalid_request"),
+            Self::BadRequest(message) => {
+                tracing::debug!(%message, "request validation failed");
+                (StatusCode::BAD_REQUEST, "invalid_request")
+            }
             Self::Unauthorized => (StatusCode::UNAUTHORIZED, "unauthorized"),
-            Self::Conflict => (StatusCode::CONFLICT, "resource_already_exists"),
             Self::Internal => (StatusCode::INTERNAL_SERVER_ERROR, "internal_error"),
         };
         if status.is_server_error() {
