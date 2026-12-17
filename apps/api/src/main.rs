@@ -1,6 +1,7 @@
 mod auth;
 mod config;
 pub mod error;
+mod catalog;
 mod routes;
 mod state;
 pub mod wallet;
