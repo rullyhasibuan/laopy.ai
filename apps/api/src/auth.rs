@@ -264,7 +264,7 @@ pub async fn logout(
     Ok(Json(MessageResponse { message: "logged_out" }))
 }
 
-pub fn authenticated_user(state: &AppState, headers: &HeaderMap) -> Result<Uuid, AppError> {
+pub async fn authenticated_user(state: &AppState, headers: &HeaderMap) -> Result<Uuid, AppError> {
     let value = headers.get(AUTHORIZATION).and_then(|v| v.to_str().ok())
         .and_then(|v| v.strip_prefix("Bearer ")).ok_or(AppError::Unauthorized)?;
     let mut validation = Validation::default();
@@ -274,14 +274,21 @@ pub fn authenticated_user(state: &AppState, headers: &HeaderMap) -> Result<Uuid,
         &DecodingKey::from_secret(state.jwt_secret.as_bytes()),
         &validation,
     ).map_err(|_| AppError::Unauthorized)?.claims;
-    Uuid::parse_str(&claims.sub).map_err(|_| AppError::Unauthorized)
+    let user_id = Uuid::parse_str(&claims.sub).map_err(|_| AppError::Unauthorized)?;
+    sqlx::query_scalar::<_, Uuid>(
+        "SELECT id FROM users WHERE id = $1 AND status = 'active'"
+    )
+    .bind(user_id)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(AppError::Unauthorized)
 }
 
 pub async fn me(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<Json<UserView>, AppError> {
-    let user_id = authenticated_user(&state, &headers)?;
+    let user_id = authenticated_user(&state, &headers).await?;
     let user = sqlx::query_as::<_, (Uuid, String)>(
         "SELECT id, email FROM users WHERE id = $1 AND status = 'active'"
     )

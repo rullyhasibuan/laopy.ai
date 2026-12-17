@@ -36,7 +36,7 @@ pub async fn summary(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<Json<WalletSummary>, AppError> {
-    let user_id = authenticated_user(&state, &headers)?;
+    let user_id = authenticated_user(&state, &headers).await?;
     let row = sqlx::query_as::<_, (Uuid, i64, i64)>(
         "SELECT id, balance_credits, reserved_credits FROM wallets WHERE user_id = $1"
     )
