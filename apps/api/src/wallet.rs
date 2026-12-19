@@ -82,3 +82,21 @@ pub async fn ledger(
         created_at: row.6,
     }).collect()))
 }
+
+#[derive(Serialize)]
+pub struct TrialResponse {
+    pub claimed: bool,
+    pub credits: i64,
+}
+
+pub async fn claim_trial(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<TrialResponse>, AppError> {
+    let user_id = authenticated_user(&state, &headers).await?;
+    let claimed = service::grant_trial(&state.db, user_id).await?;
+    Ok(Json(TrialResponse {
+        claimed,
+        credits: if claimed { service::TRIAL_CREDITS } else { 0 },
+    }))
+}

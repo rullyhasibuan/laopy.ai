@@ -6,7 +6,7 @@ use sqlx::FromRow;
 use uuid::Uuid;
 
 use crate::{
-    auth::authenticated_user,
+    apikeys,
     error::AppError,
     providers::{self, ProviderMessage},
     state::AppState,
@@ -46,6 +46,7 @@ struct Usage {
     output_tokens: i64,
     total_tokens: i64,
     charged_credits: i64,
+    #[serde(skip_serializing)]
     provider_cost_microusd: i64,
 }
 
@@ -102,7 +103,7 @@ pub async fn chat(
     headers: HeaderMap,
     Json(input): Json<ChatRequest>,
 ) -> Result<Json<Value>, AppError> {
-    let user_id = authenticated_user(&state, &headers).await?;
+    let user_id = apikeys::user_from_key_or_jwt(&state, &headers).await?;
     let idempotency_key = headers.get("Idempotency-Key")
         .and_then(|value| value.to_str().ok())
         .map(str::trim)

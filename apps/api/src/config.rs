@@ -13,6 +13,7 @@ pub struct Config {
     pub gemini_api_key: Option<String>,
     pub deepseek_api_key: Option<String>,
     pub xai_api_key: Option<String>,
+    pub coinpayments: Option<crate::payments::CoinPaymentsConfig>,
 }
 
 impl Config {
@@ -40,6 +41,7 @@ impl Config {
             gemini_api_key: env::var("GEMINI_API_KEY").ok().filter(|v| !v.trim().is_empty()),
             deepseek_api_key: env::var("DEEPSEEK_API_KEY").ok().filter(|v| !v.trim().is_empty()),
             xai_api_key: env::var("XAI_API_KEY").ok().filter(|v| !v.trim().is_empty()),
+            coinpayments: crate::payments::CoinPaymentsConfig::from_env(),
         })
     }
 }

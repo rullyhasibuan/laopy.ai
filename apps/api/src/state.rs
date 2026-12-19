@@ -18,6 +18,7 @@ pub struct AppState {
     pub refresh_token_ttl_days: i64,
     pub http: reqwest::Client,
     pub provider_keys: ProviderKeys,
+    pub coinpayments: Option<crate::payments::CoinPaymentsConfig>,
 }
 
 impl AppState {
@@ -43,6 +44,7 @@ impl AppState {
                 deepseek: config.deepseek_api_key.clone(),
                 xai: config.xai_api_key.clone(),
             },
+            coinpayments: config.coinpayments.clone(),
         })
     }
 }

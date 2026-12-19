@@ -218,3 +218,30 @@ pub async fn credit(
     tx.commit().await?;
     Ok(())
 }
+
+/// One-time free trial credits per account. Change here to adjust the amount.
+pub const TRIAL_CREDITS: i64 = 10_000;
+
+/// Returns true if credits were granted, false if the trial was already claimed.
+pub async fn grant_trial(pool: &PgPool, user_id: Uuid) -> Result<bool, AppError> {
+    let key = format!("trial:{user_id}");
+    let mut tx = pool.begin().await?;
+    let wallet_id = lock_wallet(&mut tx, user_id).await?;
+
+    if find_entry(&mut tx, &key).await?.is_some() {
+        return Ok(false);
+    }
+
+    sqlx::query("UPDATE wallets SET balance_credits = balance_credits + $2, updated_at = now() WHERE id = $1")
+        .bind(wallet_id).bind(TRIAL_CREDITS).execute(&mut *tx).await?;
+    sqlx::query(
+        "INSERT INTO wallet_ledger
+         (wallet_id, user_id, entry_type, amount_credits, reference_type, reference_id, idempotency_key, description)
+         VALUES ($1, $2, 'credit', $3, 'trial', $4, $5, 'Free trial credits')"
+    )
+    .bind(wallet_id).bind(user_id).bind(TRIAL_CREDITS).bind(user_id).bind(&key)
+    .execute(&mut *tx).await?;
+
+    tx.commit().await?;
+    Ok(true)
+}
